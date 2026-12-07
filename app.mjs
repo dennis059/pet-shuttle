@@ -179,8 +179,8 @@ function renderBookings() {
   });
 }
 
-function selectedRecords() {
-  return records.filter(row => row.date.startsWith($('month').value + '-'))
+function cycleForMonth(value) {  const [year, month] = value.split('-').map(Number);  const start = new Date(Date.UTC(year, month - 2, 6)).toISOString().slice(0, 10);  const end = new Date(Date.UTC(year, month - 1, 6)).toISOString().slice(0, 10);  return { start, end };}function settlementMonthForDate(date) {  const [year, month, day] = date.split('-').map(Number);  const settlement = new Date(Date.UTC(year, month - 1 + (day >= 6 ? 1 : 0), 1));  return settlement.toISOString().slice(0, 7);}function selectedRecords() {
+  const { start, end } = cycleForMonth($('month').value);  return records.filter(row => row.date >= start && row.date < end)
     .sort((a, b) => (b.date + b.time).localeCompare(a.date + a.time));
 }
 
@@ -221,7 +221,7 @@ async function changeRecord(original, replacement) {
   });
 }
 
-function renderRecords() {
+function renderRecords() {  const { start, end } = cycleForMonth($('month').value);  $('cycleRange').textContent = '結算期間：' + start + ' ～ ' + new Date(Date.parse(end + 'T00:00:00Z') - 86400000).toISOString().slice(0, 10);  const { start, end } = cycleForMonth($('month').value);  $('cycleRange').textContent = '結算期間：' + start + ' ～ ' + new Date(Date.parse(end + 'T00:00:00Z') - 86400000).toISOString().slice(0, 10);
   const list = $('records');
   list.replaceChildren();
   const rows = selectedRecords();
