@@ -179,8 +179,21 @@ function renderBookings() {
   });
 }
 
-function cycleForMonth(value) {  const [year, month] = value.split('-').map(Number);  const start = new Date(Date.UTC(year, month - 2, 6)).toISOString().slice(0, 10);  const end = new Date(Date.UTC(year, month - 1, 6)).toISOString().slice(0, 10);  return { start, end };}function settlementMonthForDate(date) {  const [year, month, day] = date.split('-').map(Number);  const settlement = new Date(Date.UTC(year, month - 1 + (day >= 6 ? 1 : 0), 1));  return settlement.toISOString().slice(0, 7);}function selectedRecords() {
-  const { start, end } = cycleForMonth($('month').value);  return records.filter(row => row.date >= start && row.date < end)
+function settlementCycle(monthValue) {
+  const [year, month] = monthValue.split('-').map(Number);
+  const start = new Date(Date.UTC(year, month - 2, 6)).toISOString().slice(0, 10);
+  const endExclusive = new Date(Date.UTC(year, month - 1, 6)).toISOString().slice(0, 10);
+  return { start, endExclusive };
+}
+
+function settlementMonthForDate(date) {
+  const [year, month, day] = date.split('-').map(Number);
+  return new Date(Date.UTC(year, month - 1 + (day >= 6 ? 1 : 0), 1)).toISOString().slice(0, 7);
+}
+
+function selectedRecords() {
+  const { start, endExclusive } = settlementCycle($('month').value);
+  return records.filter(row => row.date >= start && row.date < endExclusive)
     .sort((a, b) => (b.date + b.time).localeCompare(a.date + a.time));
 }
 
@@ -221,7 +234,10 @@ async function changeRecord(original, replacement) {
   });
 }
 
-function renderRecords() {  const { start, end } = cycleForMonth($('month').value);  $('cycleRange').textContent = '結算期間：' + start + ' ～ ' + new Date(Date.parse(end + 'T00:00:00Z') - 86400000).toISOString().slice(0, 10);  const { start, end } = cycleForMonth($('month').value);  $('cycleRange').textContent = '結算期間：' + start + ' ～ ' + new Date(Date.parse(end + 'T00:00:00Z') - 86400000).toISOString().slice(0, 10);
+function renderRecords() {
+  const { start, endExclusive } = settlementCycle($('month').value);
+  const end = new Date(Date.parse(endExclusive + 'T00:00:00Z') - 86400000).toISOString().slice(0, 10);
+  $('cycleRange').textContent = `結算期間：${start} ～ ${end}（每月 6 日結算）`;
   const list = $('records');
   list.replaceChildren();
   const rows = selectedRecords();
@@ -280,7 +296,7 @@ async function importRecords(rows) {
     }
     return count;
   });
-  $('month').value = rows.map(row => row.date).sort().at(-1).slice(0, 7);
+  $('month').value = settlementMonthForDate(rows.map(row => row.date).sort().at(-1));
   renderRecords();
   notify(`已核對 ${summary.trips} 筆、${money(summary.fee)}。新增 ${added} 筆，略過 ${rows.length - added} 筆相同紀錄。`);
 }
@@ -294,7 +310,7 @@ $('entry').onsubmit = event => {
       ...(editing?.dogs === undefined ? {} : { dogs: editing.dogs }), note: $('note').value
     });
     await changeRecord(editing, row);
-    $('month').value = row.date.slice(0, 7);
+    $('month').value = settlementMonthForDate(row.date);
     resetEntry();
     renderRecords();
     notify('接送紀錄已儲存。');
@@ -349,7 +365,7 @@ async function connect(user) {
   $('bookingTitle').textContent = '接送預約';
   $('saveWeek').hidden = true;
   for (const id of ['recordEditor', 'restore', 'localBackup']) $(id).hidden = role !== 'driver';
-  $('month').value = today().slice(0, 7);
+  $('month').value = settlementMonthForDate(today());
   resetEntry();
   renderBookings();
   renderRecords();
