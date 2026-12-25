@@ -1,36 +1,15 @@
-import { today, nextWeek, slots, legacyKey, validate, readBackup, deduplicate, sameRecord, totals, csvCell } from './model.mjs?v=20261112-fee';
+import { today, legacyKey, validate, readBackup, deduplicate, sameRecord, totals, csvCell } from './model.mjs?v=20261112-fee';
 
 const $ = id => document.getElementById(id);
 const notify = message => { $('message').textContent = message; };
 const money = value => 'NT$' + value.toLocaleString('zh-TW');
-const slotLabel = { am: '早上', pm: '晚上' };
-const statusLabel = { pending: '待司機確認', accepted: '已確認', rejected: '無法配合' };
-const dayLabel = new Intl.DateTimeFormat('zh-TW', { weekday: 'short', month: 'numeric', day: 'numeric', timeZone: 'UTC' });
 const weekdayLabel = new Intl.DateTimeFormat('zh-TW', { weekday: 'short', timeZone: 'UTC' });
 const dateWithWeekday = date => date + '（' + weekdayLabel.format(new Date(date + 'T00:00:00Z')) + '）';
 let auth, db, api, role, editing;
-let bookings = new Map();
 let records = [];
 let listeners = [];
 let session = 0;
-let bookingsReady = false;
 let recordsReady = false;
-let weekDirty = false;
-
-function showPage(page, moveFocus = false) {
-  for (const name of ['schedule', 'ledger']) {
-    const active = page === name;
-    $(name + 'Page').hidden = !active;
-    $(name + 'Nav').setAttribute('aria-pressed', String(active));
-  }
-  if (moveFocus) {
-    $(page + 'Nav').focus({ preventScroll: true });
-    window.scrollTo(0, 0);
-  }
-}
-
-$('scheduleNav').onclick = $('previousPage').onclick = () => showPage('schedule', true);
-$('ledgerNav').onclick = $('nextPage').onclick = () => showPage('ledger', true);
 
 function element(tag, value, className) {
   const node = document.createElement(tag);
@@ -63,121 +42,7 @@ async function perform(control, handler) {
   }
 }
 
-const bookingRef = id => api.doc(db, 'petShuttleBookings', id);
 const recordRef = id => api.doc(db, 'petShuttleRecords', id);
-const revision = row => row?.revision ?? 0;
-
-function renderBookings() {
-  weekDirty = false;
-  const host = $('bookings');
-  host.replaceChildren();
-  if (!bookingsReady) {
-    host.textContent = '正在載入預約…';
-    return;
-  }
-  if (role === 'driver') {
-    const rows = [...bookings.entries()].filter(([, row]) => row.date >= today() && row.status !== 'cancelled')
-      .sort(([a], [b]) => a.localeCompare(b));
-    if (!rows.length) host.textContent = '目前沒有接下來的接送預約。';
-    for (const [id, row] of rows) {
-      const article = element('article');
-      article.append(element('strong', dateWithWeekday(row.date) + ' · ' + slotLabel[row.slot]),
-        element('p', (row.car ? '須開車' : '機車') + ' · ' + statusLabel[row.status]));
-      if (row.status === 'pending') {
-        const actions = element('div', '', 'actions');
-        for (const [status, label] of [['accepted', '確認'], ['rejected', '無法配合']]) {
-          actions.append(button(label, async () => {
-            await api.runTransaction(db, async tx => {
-              const ref = bookingRef(id);
-              const current = (await tx.get(ref)).data();
-              if (revision(current) !== row.revision) throw new Error('需求已變更，請重新查看。');
-              tx.update(ref, { status, revision: row.revision + 1 });
-            });
-            notify(status === 'accepted' ? '預約已確認。' : '已標記為無法配合。');
-          }));
-        }
-        article.append(actions);
-      }
-      host.append(article);
-    }
-    return;
-  }
-
-  const days = nextWeek();
-  $('bookingTitle').textContent = '下週需求 · ' + days[0].slice(5) + ' 至 ' + days[6].slice(5);
-  const fields = [];
-  for (const date of days) {
-    const article = element('article');
-    const grid = element('div', '', 'grid');
-    article.append(element('strong', dayLabel.format(new Date(date + 'T00:00:00Z'))), grid);
-    const car = element('input');
-    car.type = 'checkbox';
-    car.setAttribute('role', 'switch');
-    car.onchange = () => { weekDirty = true; };
-    const carCopy = element('span', '須開車');
-    carCopy.append(element('small', '預設為機車接送'));
-    const carLabel = element('label', '', 'car');
-    carLabel.append(carCopy, car);
-    const dayFields = [];
-    for (const slot of slots) {
-      const id = date + '_' + slot;
-      const row = bookings.get(id);
-      const ride = element('div', '', 'ride');
-      const pick = element('input');
-      pick.type = 'checkbox';
-      pick.checked = !!row && row.status !== 'cancelled';
-      const pickLabel = element('label', slotLabel[slot]);
-      pickLabel.prepend(pick);
-      const status = element('small', statusLabel[row?.status]);
-      status.hidden = !pick.checked;
-      pick.onchange = () => {
-        weekDirty = true;
-        status.hidden = !pick.checked;
-        car.disabled = !dayFields.some(field => field.pick.checked);
-        if (car.disabled) car.checked = false;
-      };
-      ride.append(pickLabel, status);
-      grid.append(ride);
-      dayFields.push({ id, date, slot, row, pick, car });
-    }
-    car.disabled = !dayFields.some(field => field.pick.checked);
-    car.checked = dayFields.some(field => field.pick.checked && field.row?.car);
-    car.setAttribute('aria-label', '須開車');
-    fields.push(...dayFields);
-    article.append(carLabel);
-    host.append(article);
-  }
-  $('saveWeek').onclick = () => perform($('saveWeek'), async () => {
-    const changes = fields.flatMap(({ id, date, slot, row, pick, car }) => {
-      const active = !!row && row.status !== 'cancelled';
-      if (pick.checked === active && (!active || car.checked === row.car)) return [];
-      return [{ ref: bookingRef(id), expected: revision(row), data: {
-        date, slot, car: pick.checked && car.checked,
-        status: pick.checked ? 'pending' : 'cancelled', revision: revision(row) + 1
-      } }];
-    });
-    if (!changes.length) {
-      renderBookings();
-      return notify('沒有變更。');
-    }
-    if (nextWeek()[0] !== days[0]) {
-      renderBookings();
-      throw new Error('已進入新的一週，請重新選擇。');
-    }
-    await api.runTransaction(db, async tx => {
-      const snapshots = await Promise.all(changes.map(change => tx.get(change.ref)));
-      for (const [index, change] of changes.entries()) {
-        if (revision(snapshots[index].data()) !== change.expected) {
-          renderBookings();
-          throw new Error('預約已更新，請重新查看後儲存。');
-        }
-      }
-      for (const { ref, data } of changes) tx.set(ref, data);
-    });
-    renderBookings();
-    notify('下週需求已儲存。');
-  });
-}
 
 function settlementCycle(monthValue) {
   const [year, month] = monthValue.split('-').map(Number);
@@ -346,8 +211,7 @@ async function connect(user) {
   listeners.forEach(stop => stop());
   listeners = [];
   records = [];
-  bookings = new Map();
-  bookingsReady = recordsReady = false;
+  recordsReady = false;
   role = null;
   $('workspace').hidden = true;
   $('loginPanel').hidden = !!user;
@@ -362,24 +226,14 @@ async function connect(user) {
     return notify('此帳號尚未分配接送角色。');
   }
   $('role').textContent = role === 'driver' ? '司機' : '客戶';
-  $('bookingTitle').textContent = '接送預約';
-  $('saveWeek').hidden = true;
   for (const id of ['recordEditor', 'restore', 'localBackup']) $(id).hidden = role !== 'driver';
   $('month').value = settlementMonthForDate(today());
   resetEntry();
-  renderBookings();
   renderRecords();
-  showPage('schedule');
   $('workspace').hidden = false;
   notify('');
   const onError = error => notify('同步失敗。' + error.message);
   listeners = [
-    api.onSnapshot(api.collection(db, 'petShuttleBookings'), snapshot => {
-      bookings = new Map(snapshot.docs.map(doc => [doc.id, doc.data()]));
-      bookingsReady = true;
-      $('saveWeek').hidden = role !== 'customer';
-      if (!weekDirty) renderBookings();
-    }, onError),
     api.onSnapshot(api.collection(db, 'petShuttleRecords'), snapshot => {
       records = snapshot.docs.map(doc => doc.data());
       recordsReady = true;
