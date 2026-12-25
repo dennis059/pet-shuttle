@@ -7,8 +7,6 @@
 *{box-sizing:border-box}body{margin:0;background:#f5f2ea;color:#203a31;font:16px system-ui,sans-serif}main{max-width:680px;margin:auto;padding:24px 16px 48px}h1{margin:0;font-size:2rem}h2{margin:0 0 16px;font-size:1.25rem}p{line-height:1.55}header p,small{color:#455c52}section{background:#fff;border:1px solid #ddd9ce;border-radius:18px;padding:18px;margin-top:16px}.grid,.stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.stats{grid-template-columns:repeat(2,minmax(0,1fr));margin:16px 0}.stats div{background:#eaf2ec;border-radius:12px;padding:10px;overflow-wrap:anywhere}.stats strong{display:block;margin-top:5px}label{display:block;font-weight:600}input,select,textarea,button{font:inherit;color:inherit}input,select,textarea{display:block;width:100%;min-width:0;min-height:44px;margin:5px 0 12px;padding:8px;border:1px solid #81958a;border-radius:8px;background:#fff}textarea{resize:vertical}button{min-height:44px;padding:8px 13px;border:1px solid #81958a;border-radius:9px;background:#fff;cursor:pointer}.primary{background:#244f40;color:#fff;border-color:#244f40}.actions{display:flex;gap:8px;flex-wrap:wrap}article{border-top:1px solid #ddd9ce;padding:14px 0}article p{margin:6px 0 10px;white-space:pre-wrap;overflow-wrap:anywhere}#status{min-height:1.5em}small{display:block} [hidden]{display:none!important}
 
 header{padding:20px 0}h1{font-size:clamp(1.6rem,6vw,2.5rem)}input[type=checkbox]{appearance:none;display:inline-block;vertical-align:middle;width:24px;min-height:24px;margin:0 7px 0 0;border-radius:50%;padding:0}input[type=checkbox]:checked{background:#244f40;box-shadow:inset 0 0 0 4px white}input[role=switch]{width:42px;border-radius:18px;background:radial-gradient(circle at 11px,#244f40 6px,transparent 7px)}input[role=switch]:checked{background:radial-gradient(circle at 30px,white 6px,transparent 7px),#244f40;box-shadow:none}.ride{padding:10px 0}.car{font-size:.9rem;margin:10px 0;color:#455c52}button:disabled{opacity:.55;cursor:wait}a{color:#244f40}
-#bookings article>.grid{display:flex;gap:24px;flex-wrap:wrap}#bookings .car{display:flex;justify-content:space-between;align-items:center;gap:12px;background:#eaf2ec;border-radius:12px;padding:10px 12px;margin:4px 0;color:#203a31;min-height:54px}#bookings .car input{flex:none;margin:0}#bookings .car input:disabled{opacity:.5}#bookings .car small{font-weight:400;margin-top:2px}
-.page-nav{display:flex;gap:8px;margin-top:16px}.page-nav button{flex:1}.page-nav button[aria-pressed=true]{background:#244f40;color:#fff;border-color:#244f40}.page-footer{margin-top:16px}
 </style>
 <main>
 <header><h1>毛孩接送管理系統</h1></header>
@@ -19,15 +17,6 @@ header{padding:20px 0}h1{font-size:clamp(1.6rem,6vw,2.5rem)}input[type=checkbox]
 <button class="primary">登入</button></form></section>
 <div id="workspace" hidden>
 <div class="actions"><strong id="role"></strong><button id="logout">登出</button></div>
-<nav class="page-nav" aria-label="系統分頁">
-<button type="button" id="scheduleNav" aria-controls="schedulePage" aria-pressed="true">排班</button>
-<button type="button" id="ledgerNav" aria-controls="ledgerPage" aria-pressed="false">接送記帳</button>
-</nav>
-<div id="schedulePage">
-<section><h2 id="bookingTitle">接送預約</h2><div id="bookings"></div><button id="saveWeek" class="primary" hidden>儲存下週需求</button></section>
-<button type="button" class="page-footer" id="nextPage">下一頁 · 接送記帳</button>
-</div>
-<div id="ledgerPage" hidden>
 <section id="recordEditor" hidden><h2 id="formTitle">新增接送</h2>
 <form id="entry">
 <div class="grid">
@@ -45,8 +34,6 @@ header{padding:20px 0}h1{font-size:clamp(1.6rem,6vw,2.5rem)}input[type=checkbox]
 <div id="records"></div>
 </section>
 <section><h2>匯出與備份</h2><div class="actions"><button id="csv">匯出結算 CSV</button><button id="backup">匯出全部 JSON</button><button id="restore" hidden>匯入 JSON</button><button id="localBackup" hidden>下載此裝置的舊版備份</button></div><input id="file" type="file" accept=".json,application/json" hidden></section>
-<button type="button" class="page-footer" id="previousPage">上一頁 · 排班</button>
-</div>
 </div></main>
-<script type="module" src="./app.mjs?v=20261207-settlement"></script>
+<script type="module" src="./app.mjs?v=20261207-ledger-only"></script>
 </html>
